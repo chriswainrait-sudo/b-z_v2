@@ -123,10 +123,13 @@ local FONT_BODY = "rbxasset://fonts/families/TitilliumWeb.json"
 local FONT_TITLE = "rbxasset://fonts/families/Michroma.json"
 local TS = IS_MOBILE and 11 or 13
 local CONTROL_TEXT_SIZE = TS - 1
+local TEXT_FONT = Font.new(FONT_TITLE, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+local DESCRIPTION_FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 local WHITE, RAGE, GOOD, WARN = Color3.new(1, 1, 1), Color3.fromRGB(255, 95, 115), Color3.fromRGB(70, 214, 138), Color3.fromRGB(255, 182, 72)
 local function new(class, props, parent)
     local o = Instance.new(class)
     for k, v in pairs(props) do o[k] = v end
+    if (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) and not props.FontFace and not props.Font then o.FontFace = TEXT_FONT end
     o.Parent = parent
     return o
 end
@@ -357,8 +360,6 @@ local function borderGradient()
     end)
 end
 
-local TEXT_FONT = Font.new(FONT_TITLE, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-local DESCRIPTION_FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 local TEXT_MAX_SIZE = TS
 
 local function styleText(obj)
@@ -3785,7 +3786,7 @@ function CreateClickButton(parent, text, size, position, bgColor, textColor, fon
     label.BackgroundTransparency = 1
     label.Text = text or ""
     NexusUI:BindColor(label, "TextColor3", function() return NexusUI.Palette[textRole] end)
-    label.FontFace = Font.new(FONT_BODY, font == Enum.Font.GothamBold and Enum.FontWeight.Bold or Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+    label.FontFace = TEXT_FONT
     label.TextSize = (textSize or 14) + 1
     label.TextXAlignment = Enum.TextXAlignment.Center
     label.TextYAlignment = Enum.TextYAlignment.Center
