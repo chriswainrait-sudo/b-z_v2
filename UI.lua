@@ -250,100 +250,93 @@ local function createSnowfall(mainFrame, innerClip, screenGui)
     local layer, animation, destruction
     local snowflakes, elapsed, destroyed = {}, 0, false
     local random = Random.new()
-
     local function clear()
         if animation then animation:Disconnect(); animation = nil end
         if layer then layer:Destroy(); layer = nil end
         table.clear(snowflakes)
         elapsed = 0
     end
-
     local function makeSnowflake()
-        local size = random:NextInteger(7, 14)
-        local gui = Instance.new("Frame")
-        gui.Name = "Snowflake"
-        gui.AnchorPoint = Vector2.new(0.5, 0.5)
-        gui.Size = UDim2.fromOffset(size, size)
-        gui.BackgroundTransparency = 1
-        gui.Active, gui.Selectable, gui.ZIndex = false, false, 2
-        gui.Parent = layer
+        local shape = random:NextInteger(1, 4)
+        local size = shape == 4 and random:NextNumber(2, 4) or random:NextNumber(6, 15)
+        local gui = new("Frame", {Name = "Snowflake", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = 2}, layer)
         local pieces = {}
-        local color = Color3.new(1, 1, 1)
-
-        local function line(a, b)
+        local function segment(a, b, thickness)
             local delta = b - a
-            local stroke = Instance.new("Frame")
-            stroke.AnchorPoint = Vector2.new(0.5, 0.5)
-            stroke.Position = UDim2.fromScale((a.X + b.X) / 2, (a.Y + b.Y) / 2)
-            stroke.Size = UDim2.new(delta.Magnitude, 0, 0, size >= 11 and 1 or 0.8)
-            stroke.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-            stroke.BackgroundColor3 = color
-            stroke.BackgroundTransparency = 0.12
-            stroke.BorderSizePixel = 0
-            stroke.Active, stroke.Selectable, stroke.ZIndex = false, false, 2
-            stroke.Parent = gui
-            pieces[#pieces + 1] = stroke
+            local part = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5), Size = UDim2.new(delta.Magnitude, 0, 0, thickness or math.clamp(size * 0.065, 0.6, 1)), Rotation = math.deg(math.atan2(delta.Y, delta.X)), BackgroundColor3 = WHITE, BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = 2}, gui)
+            pieces[#pieces + 1] = part
         end
-
         local center = Vector2.new(0.5, 0.5)
-        for arm = 0, 5 do
-            local angle = arm * math.pi / 3
-            local direction = Vector2.new(math.cos(angle), math.sin(angle))
-            line(center, center + direction * 0.46)
-            local branch = center + direction * 0.29
-            for _, side in ipairs({-1, 1}) do
-                local branchAngle = angle + side * math.pi / 3
-                line(branch, branch + Vector2.new(math.cos(branchAngle), math.sin(branchAngle)) * 0.16)
+        if shape == 4 then
+            local dot = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = 2}, gui)
+            corner(dot, 8)
+            pieces[1] = dot
+        else
+            local branchLength = random:NextNumber(0.11, 0.17)
+            for arm = 0, 5 do
+                local angle = arm * math.pi / 3
+                local direction = Vector2.new(math.cos(angle), math.sin(angle))
+                segment(center, center + direction * 0.46)
+                if shape <= 2 then
+                    for level = 1, shape do
+                        local branch = center + direction * (level == 1 and 0.29 or 0.16)
+                        for _, side in ipairs({-1, 1}) do
+                            local theta = angle + side * math.pi / 3
+                            segment(branch, branch + Vector2.new(math.cos(theta), math.sin(theta)) * branchLength)
+                        end
+                    end
+                else
+                    local nextAngle = angle + math.pi / 3
+                    segment(center + direction * 0.19, center + Vector2.new(math.cos(nextAngle), math.sin(nextAngle)) * 0.19)
+                end
             end
         end
-
-        local flake = {
-            Gui = gui, Pieces = pieces, Size = size,
+        local depth = (size - 2) / 13
+        local flake = {Gui = gui, Pieces = pieces, Size = size, Shape = shape,
             X = random:NextNumber(0, 1), Y = random:NextNumber(0, 1),
-            Speed = random:NextNumber(21, 40), Phase = random:NextNumber(0, math.pi * 2),
-            Sway = random:NextNumber(0.008, 0.025), Rotation = random:NextNumber(0, 360),
-            Spin = random:NextNumber(-12, 12), Opacity = random:NextNumber(0.15, 0.65),
-        }
-        for _, piece in ipairs(pieces) do piece.BackgroundTransparency = flake.Opacity end
-        gui.Position = UDim2.fromScale(flake.X, flake.Y)
-        gui.Rotation = flake.Rotation
+            Speed = 12 + depth * 13 + random:NextNumber(0, 4), Drift = random:NextNumber(7, 14) + depth * 5,
+            Phase = random:NextNumber(0, math.pi * 2), Sway = random:NextNumber(2, 7),
+            Rotation = random:NextNumber(0, 360), Spin = random:NextNumber(-7, 7),
+            Transparency = random:NextNumber(0.3, 0.78), LastTransparency = -1}
+        for _, piece in ipairs(pieces) do piece.BackgroundTransparency = flake.Transparency end
+        gui.Position, gui.Rotation = UDim2.fromScale(flake.X, flake.Y), flake.Rotation
         return flake
     end
-
     local function setEnabled(value)
         if not value or destroyed or ScriptUnloaded then clear(); return end
         if animation then return end
-        layer = Instance.new("Frame")
-        layer.Name = "WinterSnowfall"
-        layer.Size = UDim2.fromScale(1, 1)
-        layer.BackgroundTransparency = 1
-        layer.Active, layer.Selectable, layer.ZIndex = false, false, 2
-        layer.ClipsDescendants = true
-        layer.Parent = innerClip
-        for _ = 1, 26 do snowflakes[#snowflakes + 1] = makeSnowflake() end
+        layer = new("Frame", {Name = "WinterSnowfall", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Selectable = false, ClipsDescendants = true, ZIndex = 2}, innerClip)
+        corner(layer, 12)
+        for _ = 1, IS_MOBILE and 24 or 34 do snowflakes[#snowflakes + 1] = makeSnowflake() end
         animation = RunService.Heartbeat:Connect(function(dt)
             if not mainFrame.Parent or not screenGui.Parent or ScriptUnloaded then clear(); return end
             if not mainFrame.Visible or not screenGui.Enabled then return end
-            local height = layer.AbsoluteSize.Y
-            if height <= 0 then return end
-            dt = math.min(dt, 0.1)
+            local width, height = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
+            if width <= 0 or height <= 0 then return end
+            dt = math.clamp(dt, 0, 0.1)
             elapsed += dt
             for _, flake in ipairs(snowflakes) do
+                flake.X += (flake.Drift + math.sin(elapsed * 0.22 + flake.Phase) * 2) * dt / width
                 flake.Y += flake.Speed * dt / height
                 flake.Rotation = (flake.Rotation + flake.Spin * dt) % 360
-                if flake.Y > 1 + flake.Size / height then
-                    flake.Y, flake.X = -flake.Size / height, random:NextNumber(0, 1)
+                if flake.Y > 1 + flake.Size / height or flake.X > 1 + (flake.Size + flake.Sway) / width then
+                    if random:NextNumber() < 0.75 then
+                        flake.Y, flake.X = -flake.Size / height, random:NextNumber(0, 1)
+                    else
+                        flake.X, flake.Y = -(flake.Size + flake.Sway) / width, random:NextNumber(0, 1)
+                    end
                 end
-                flake.Gui.Position = UDim2.fromScale(
-                    flake.X + math.sin(elapsed * 0.55 + flake.Phase) * flake.Sway, flake.Y)
+                flake.Gui.Position = UDim2.fromScale(flake.X + math.sin(elapsed * 0.5 + flake.Phase) * flake.Sway / width, flake.Y)
                 flake.Gui.Rotation = flake.Rotation
-                local fade = math.clamp((flake.Y - 0.88) / 0.12, 0, 1)
-                local transparency = flake.Opacity + fade * (1 - flake.Opacity)
-                for _, piece in ipairs(flake.Pieces) do piece.BackgroundTransparency = transparency end
+                local fade = math.max(1 - math.clamp(flake.Y / 0.06, 0, 1), math.clamp((flake.Y - 0.9) / 0.1, 0, 1))
+                local transparency = flake.Transparency + fade * (1 - flake.Transparency)
+                if math.abs(transparency - flake.LastTransparency) > 0.01 then
+                    flake.LastTransparency = transparency
+                    for _, piece in ipairs(flake.Pieces) do piece.BackgroundTransparency = transparency end
+                end
             end
         end)
     end
-
     local function destroy()
         destroyed = true
         clear()
@@ -4206,13 +4199,12 @@ function NexusUI:CreateWindow(options)
     local mobileTabHintHeight = 0
 
     local window = {}
-    --[=[
     local snowfall = createSnowfall(mainFrame, innerClip, screenGui)
-    function window:SetAutumnLeavesEnabled(value)
+    function window:SetSnowfallEnabled(value)
         snowfall.SetEnabled(value == true)
     end
+    window.SetAutumnLeavesEnabled = window.SetSnowfallEnabled
     RegisterUnloadCallback(snowfall.Destroy)
-    ]=]
     local restoreGui
     local connections = {}
     local function track(conn)
@@ -6016,13 +6008,10 @@ Tabs.Settings:AddToggle("TransparentWindow", {Title = "Window Transparency", Def
     Description = "Makes the window background see-through.",
     Callback = function(value) NexusUI:ToggleTransparency(value) end})
 
---[=[
-Tabs.Settings:AddSection("Appearance")
-Tabs.Settings:AddToggle("AutumnLeaves", {Title = "Snowfall",
-    Description = "Gentle falling snowflakes inside the interface", Default = true,
-    Callback = function(value) Window:SetAutumnLeavesEnabled(value) end})
-Window:SetAutumnLeavesEnabled(true)
-]=]
+Tabs.Settings:AddToggle("Snowfall", {Title = "Snowfall",
+    Description = "Slow white snowflakes drifting across the window.", Default = true,
+    Callback = function(value) Window:SetSnowfallEnabled(value) end})
+Window:SetSnowfallEnabled(true)
 
 currentCloseKey = Enum.KeyCode.LeftAlt
 waitingForKey = false
