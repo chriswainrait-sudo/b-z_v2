@@ -269,9 +269,10 @@ do
         if markers[key] then return markers[key] end
         local box = make("Frame", {BackgroundTransparency = 1, Visible = false}, overlay)
         local stroke = make("UIStroke", {Color = accent, Thickness = 1}, box)
-        local text = make("TextLabel", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1),
-            Position = UDim2.new(0.5, 0, 0, -3), Size = UDim2.fromOffset(200, 44), TextColor3 = Color3.fromRGB(248,248,248),
-            TextWrapped = true, TextStrokeTransparency = 0.15, TextStrokeColor3 = Color3.fromRGB(0,0,0), TextYAlignment = Enum.TextYAlignment.Bottom, Font = Enum.Font.GothamMedium, TextSize = 10}, box)
+        local text = make("TextLabel", {BackgroundTransparency = 1, BorderSizePixel = 0, RichText = false, TextScaled = false,
+            Position = UDim2.new(0.5, 0, 1, 5), AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(240, 18), TextColor3 = Color3.fromRGB(248,248,248),
+            TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd, TextStrokeTransparency = 0.25, TextStrokeColor3 = Color3.fromRGB(0,0,0), TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.GothamMedium, TextSize = 11}, box)
+        text:SetAttribute("KeepFont", true)
         markers[key] = {box = box, stroke = stroke, text = text}
         return markers[key]
     end
@@ -354,7 +355,7 @@ do
     end
     local function playerValue(other, name)
         local value = other:FindFirstChild(name)
-        return value and value:IsA("StringValue") and value.Value or "Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В Р вЂ№Р В Р Р‹Р Р†РІР‚С›РЎС›"
+        return value and value:IsA("StringValue") and value.Value or "?"
     end
     local function ballOwner()
         local controller = controllers.BallController
@@ -554,12 +555,14 @@ do
         local p, visible = camera:WorldToViewportPoint(part.Position)
         if not visible then return end
         local m = marker(key)
+        m.rendered = true
         m.box.Visible = true; m.box.Size = UDim2.fromOffset(8, 8)
         m.box.Position = UDim2.fromOffset(p.X - 4, p.Y - 4)
         m.stroke.Enabled = true; m.stroke.Color = accent
-        m.text.Text = name .. (config.Distance and string.format(" Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В РІР‚В Р В Р вЂ Р В РІР‚С™Р РЋРІР‚С”Р В Р Р‹Р РЋРІР‚С”Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В· %.0f studs", distance) or "")
+        m.text.Size = UDim2.fromOffset(240, 18)
+        m.text.Text = name .. (config.Distance and string.format(" | %.0f studs", distance) or "")
     end
-    local function markPlayer(other, camera)
+    local function markPlayer(other, camera, owner)
         local model = other.Character
         local h = model and model:FindFirstChildOfClass("Humanoid")
         local r = model and model:FindFirstChild("HumanoidRootPart")
@@ -576,16 +579,19 @@ do
         end end end
         if maximum.X < 0 or maximum.Y < 0 or minimum.X > camera.ViewportSize.X or minimum.Y > camera.ViewportSize.Y then return end
         local m = marker(other)
+        m.rendered = true
         m.box.Visible = true; m.box.Position = UDim2.fromOffset(minimum.X, minimum.Y)
         m.box.Size = UDim2.fromOffset(maximum.X - minimum.X, maximum.Y - minimum.Y)
         m.stroke.Enabled = config.Boxes; m.stroke.Color = sameTeam(other) and Color3.fromRGB(94, 220, 184) or accent
         local lines = {}
+        if config.BallOwnerESP and other == owner then table.insert(lines, "BALL OWNER") end
         if config.Names then table.insert(lines, other.DisplayName) end
         if config.Health then table.insert(lines, string.format("HP %.0f / %.0f", h.Health, h.MaxHealth)) end
         if config.Distance then table.insert(lines, string.format("%.0f studs", distance)) end
         if config.StyleESP then table.insert(lines, "Style: " .. playerValue(other, "Style")) end
         if config.ZoneESP then table.insert(lines, "Zone: " .. playerValue(other, "Zone")) end
-        m.text.Text = table.concat(lines, " Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В РІР‚В Р В Р вЂ Р В РІР‚С™Р РЋРІР‚С”Р В Р Р‹Р РЋРІР‚С”Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В· ")
+        m.text.Size = UDim2.fromOffset(240, math.max(18, #lines * 14))
+        m.text.Text = table.concat(lines, "\n")
     end
 
     local function csToggle(id, key, tab, title, description)
@@ -746,13 +752,14 @@ do
         down.Visible = up.Visible
         local ball = ballPart()
         extras.camera(dt, camera)
-        for _, m in pairs(markers) do m.box.Visible = false end
-        if config.ESP then for _, other in ipairs(Players:GetPlayers()) do if other ~= player then markPlayer(other, camera) end end end
+        for _, m in pairs(markers) do m.box.Visible, m.rendered = false, false end
+        local owner = config.BallOwnerESP and ballOwner() or nil
+        if config.ESP then for _, other in ipairs(Players:GetPlayers()) do if other ~= player then markPlayer(other, camera, owner) end end end
         if config.BallESP then markPoint("Ball", ball, "BALL", camera) end
-        if config.BallOwnerESP then
-            local owner = ballOwner()
-            local part = owner and owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
-            markPoint("BallOwner", part, owner and ("BALL OWNER: " .. owner.DisplayName) or "", camera)
+        if owner and not (markers[owner] and markers[owner].rendered) then
+            local model = owner.Character
+            local part = model and (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head"))
+            markPoint("BallOwner", part, "BALL OWNER: " .. owner.DisplayName, camera)
         end
         if config.HoopESP then
             markPoint("Home", hoopPart("Home"), "HOME HOOP", camera)
@@ -771,20 +778,20 @@ do
         inventory.Visible = config.InventoryHUD
         if statusClock >= 0.5 then
             statusClock = 0
-            status.Text = string.format("GUI: %s Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћвЂ“Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†Р вЂљРЎСљ Knit: %s\nDribble: %s", "Nexus", controllerState, dribblePatchStatus)
+            status.Text = string.format("GUI: %s | Knit: %s\nDribble: %s", "Nexus", controllerState, dribblePatchStatus)
             if config.InventoryHUD then
                 local network = controllers.Network
                 local data = network and network.Player
                 local function count(key)
                     local value = type(data) == "table" and data[key]
-                    return type(value) == "number" and tostring(math.max(0, math.floor(value))) or "Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В Р вЂ№Р В Р Р‹Р Р†РІР‚С›РЎС›"
+                    return type(value) == "number" and tostring(math.max(0, math.floor(value))) or "?"
                 end
                 local ability = controllers.AbilityController
                 local cds = ability and ability.CDS
                 local cooldowns = {}
                 for i = 1, 4 do
                     local value = type(cds) == "table" and cds[i]
-                    cooldowns[i] = type(value) == "number" and string.format("%.1f", math.max(0, value - tick())) or "Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В Р вЂ№Р В Р Р‹Р Р†РІР‚С›РЎС›"
+                    cooldowns[i] = type(value) == "number" and string.format("%.1f", math.max(0, value - tick())) or "?"
                 end
                 inventory.Text = string.format("Style: %s\nZone: %s\nSpins: %s  |  Lucky: %s\nPity: %s/50  |  Lucky pity: %s/75\nAbility CD: %s",
                     playerValue(player, "Style"), playerValue(player, "Zone"), count("Spins"), count("LuckySpins"),
