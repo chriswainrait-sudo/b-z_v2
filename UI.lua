@@ -47,7 +47,7 @@ end
 
 IS_MOBILE = IsMobileDevice()
 SHOW_RESTORE_BUTTON = IS_MOBILE or SHOW_LOGO_ON_PC
-local DESKTOP_WINDOW_SIZE = UDim2.fromOffset(810, 480)
+local DESKTOP_WINDOW_SIZE = UDim2.fromOffset(744, 430)
 
 NexusUI = {
     Options = {},
@@ -3909,6 +3909,7 @@ function NexusUI:CreateWindow(options)
     local preferredSize = Vector2.new(requestedSize.X.Offset, requestedSize.Y.Offset)
     local userResized = false
     mainFrame.Size = requestedSize
+    if not IS_MOBILE then new("UISizeConstraint", {Name = "DesktopMinimumSize", MinSize = Vector2.new(DESKTOP_WINDOW_SIZE.X.Offset, DESKTOP_WINDOW_SIZE.Y.Offset)}, mainFrame) end
     mainFrame.Position = options and options.Position or UDim2.fromOffset(40, 40)
     mainFrame.Visible = isVisibleByDefault
     mainFrame.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -4884,7 +4885,9 @@ function NexusUI:CreateWindow(options)
             local delta = (input.Position - resizeStart) / scale
             local maxWidth = math.max(1, (camera.ViewportSize.X - mainFrame.AbsolutePosition.X - 8) / scale)
             local maxHeight = math.max(1, (camera.ViewportSize.Y - mainFrame.AbsolutePosition.Y - 48) / scale)
-            local minWidth, minHeight = math.min(IS_MOBILE and 280 or 430, maxWidth), math.min(240, maxHeight)
+            local minWidth = IS_MOBILE and math.min(280, maxWidth) or DESKTOP_WINDOW_SIZE.X.Offset
+            local minHeight = IS_MOBILE and math.min(240, maxHeight) or DESKTOP_WINDOW_SIZE.Y.Offset
+            maxWidth, maxHeight = math.max(minWidth, maxWidth), math.max(minHeight, maxHeight)
             preferredSize = Vector2.new(math.clamp(math.floor(resizeSize.X + delta.X + 0.5), minWidth, maxWidth), math.clamp(math.floor(resizeSize.Y + delta.Y + 0.5), minHeight, maxHeight))
             userResized = true
             mainFrame.Size = UDim2.fromOffset(preferredSize.X, preferredSize.Y)
@@ -5887,13 +5890,13 @@ function NexusUI:CreateWindow(options)
     end
 
     function window:SetSize(width, height)
-        if not IS_MOBILE then return false end
         local camera = Workspace.CurrentCamera
         if not camera then return false end
-        local minWidth = IS_MOBILE and 320 or 430
+        local minWidth = IS_MOBILE and 320 or DESKTOP_WINDOW_SIZE.X.Offset
+        local minHeight = IS_MOBILE and 320 or DESKTOP_WINDOW_SIZE.Y.Offset
         preferredSize = Vector2.new(
             math.clamp(math.floor(tonumber(width) or preferredSize.X), minWidth, math.max(minWidth, camera.ViewportSize.X - 16)),
-            math.clamp(math.floor(tonumber(height) or preferredSize.Y), 320, math.max(320, camera.ViewportSize.Y - 64))
+            math.clamp(math.floor(tonumber(height) or preferredSize.Y), minHeight, math.max(minHeight, camera.ViewportSize.Y - 64))
         )
         userResized = true
         mainFrame.Size = UDim2.fromOffset(preferredSize.X, preferredSize.Y)
