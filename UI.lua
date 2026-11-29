@@ -5131,7 +5131,7 @@ function NexusUI:CreateWindow(options)
             local CONTROL_W = SWITCH_W + 44
             local toggleFrame = new("Frame", {Size = UDim2.new(1, 0, 0, rowHeight), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Active = true, LayoutOrder = #controls + 1, BorderSizePixel = 0}, parent)
             toggleFrame:SetAttribute("BlockWindowDrag", true)
-            local label = caption(toggleFrame, {Size = UDim2.new(1, -(CONTROL_W + 12), 0, showDescription and 27 or 0), AutomaticSize = showDescription and Enum.AutomaticSize.None or Enum.AutomaticSize.Y, Text = data and data.Title or id, TextSize = CONTROL_TEXT_SIZE, TextWrapped = not showDescription, TextTruncate = showDescription and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None})
+            local label = caption(toggleFrame, {Size = UDim2.new(1, -(CONTROL_W + 12), 0, showDescription and 27 or 0), AutomaticSize = showDescription and Enum.AutomaticSize.None or Enum.AutomaticSize.Y, Text = string.upper(tostring(data and data.Title or id or "")), TextSize = CONTROL_TEXT_SIZE, TextWrapped = not showDescription, TextTruncate = showDescription and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None})
             local descriptionLabel
             if showDescription then
                 local warn = data.DescriptionColor ~= nil
@@ -5332,7 +5332,7 @@ function NexusUI:CreateWindow(options)
                 local elbow = icon("elbow", 8, 20, textColor, frame)
                 elbow.Position, elbow.ImageTransparency = UDim2.fromOffset(9, 5), 0.78
             end
-            local label = caption(frame, {Size = UDim2.new(0.6, -inset, 1, 0), Position = UDim2.fromOffset(inset, 0), Text = data and data.Title or id, TextSize = math.max(8, TS - 3), TextTruncate = Enum.TextTruncate.AtEnd}, dimColor)
+            local label = caption(frame, {Size = UDim2.new(0.6, -inset, 1, 0), Position = UDim2.fromOffset(inset, 0), Text = string.upper(tostring(data and data.Title or id or "")), TextSize = math.max(8, TS - 3), TextTruncate = Enum.TextTruncate.AtEnd}, dimColor)
             local valueBox = bind(new("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(34, 17), BackgroundTransparency = 0.935, BorderSizePixel = 0}, frame), "BackgroundColor3", textColor)
             corner(valueBox, 5)
             stroke(valueBox, 0.9)
@@ -5456,7 +5456,7 @@ function NexusUI:CreateWindow(options)
             divider(parent, "dropdown")
             local dropdownFrame = new("Frame", {Size = UDim2.new(1, 0, 0, closedHeight), BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = #controls + 1}, parent)
             dropdownFrame:SetAttribute("BlockWindowDrag", true)
-            caption(dropdownFrame, {Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 6), Text = data and data.Title or id, TextSize = 8.5}, dimColor)
+            caption(dropdownFrame, {Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 6), Text = string.upper(tostring(data and data.Title or id or "")), TextSize = 8.5}, dimColor)
             local selector, selectorLabel = CreateClickButton(dropdownFrame, "Select...", UDim2.new(1, -(horizontalInset * 2), 0, selectorHeight), UDim2.fromOffset(horizontalInset, selectorY), COLOR_CONTROL, COLOR_TEXT, Enum.Font.GothamMedium, 10)
             selector.BackgroundTransparency = 0.3
             local selectorStroke = stroke(selector, 0.2, function() return COLOR_BORDER end)
