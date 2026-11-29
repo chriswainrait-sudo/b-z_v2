@@ -111,7 +111,7 @@ do
         GoldVision = 4, Senses = 4, Darkness = 4, ["777"] = 5,
         Ordinary = 4, Shock = 4, Oldschool = 5, Samurai = 2,
         GoldenSpin = 4, Shadow = 4, Evolved = 4, NumberOneSkarpFan = 6}
-    local heartbeat
+    local heartbeat, markerRender
     local lastUpdate = 0
     local GREEN = Color3.fromRGB(90, 235, 135)
     local RED = Color3.fromRGB(255, 105, 105)
@@ -276,21 +276,22 @@ do
     local function clearCharacter(record)
         disconnectAll(record.characterConnections)
         if record.gui then record.gui:Destroy() end
-        record.gui, record.label, record.character, record.animator = nil, nil, nil, nil
+        record.gui, record.label, record.character, record.animator, record.adornee = nil, nil, nil, nil, nil
         record.seen = setmetatable({}, {__mode = "k"})
         record.state = newDribbleState(os.clock())
     end
 
     local function makeMarker(record, adornee)
-        local gui = Instance.new("BillboardGui")
+        local gui = Instance.new("ScreenGui")
         gui.Name = "PRIME_StealSupport"
-        gui.Adornee = adornee
-        gui.Size = UDim2.fromOffset(320, 40)
-        gui.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-        gui.AlwaysOnTop = true
-        gui.MaxDistance = 600
+        gui.IgnoreGuiInset = true
+        gui.ResetOnSpawn = false
+        gui.DisplayOrder = 91
+        gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         local label = Instance.new("TextLabel")
-        label.Size = UDim2.fromScale(1, 1)
+        label.Size = UDim2.fromOffset(320, 44)
+        label.AnchorPoint = Vector2.new(0.5, 1)
+        label.Visible = false
         label.BackgroundTransparency = 1
         label.BorderSizePixel = 0
         label.Font = Enum.Font.GothamBold
@@ -303,7 +304,7 @@ do
         label.Text = "DRIBBLES ?"
         label.Parent = gui
         gui.Parent = GuiParent
-        record.gui, record.label = gui, label
+        record.gui, record.label, record.adornee = gui, label, adornee
     end
 
     local function observeTrack(record, track, existing)
@@ -417,6 +418,7 @@ do
     local function stop()
         enabled = false
         if heartbeat then heartbeat:Disconnect() heartbeat = nil end
+        if markerRender then markerRender:Disconnect() markerRender = nil end
         disconnectAll(ballEvents)
         disconnectAll(connections)
         disconnectAll(roundConnections)
@@ -437,6 +439,22 @@ do
         connect(connections, ReplicatedStorage.ChildAdded, function(child)
             if child.Name == "GameValues" then bindRoundSignals(child) end
             if child.Name == "Remotes" then bindBallEvents() end
+        end)
+        markerRender = RunService.RenderStepped:Connect(function()
+            local camera = Workspace.CurrentCamera
+            for _, record in pairs(records) do
+                local label, adornee = record.label, record.adornee
+                if label then
+                    local visible = enabled and not ScriptUnloaded and camera and record.gui and record.gui.Enabled
+                        and adornee and adornee.Parent and (camera.CFrame.Position - adornee.Position).Magnitude <= 600
+                    if visible then
+                        local point, onScreen = camera:WorldToViewportPoint(adornee.Position + Vector3.new(0, 3.5, 0))
+                        visible = onScreen and point.Z > 0
+                        if visible then label.Position = UDim2.fromOffset(point.X, point.Y) end
+                    end
+                    label.Visible = visible == true
+                end
+            end
         end)
         heartbeat = RunService.Heartbeat:Connect(function()
             if ScriptUnloaded then stop() return end
@@ -471,7 +489,7 @@ do
                 local visible = character and character.Parent and humanoid and humanoid.Health > 0 and adornee
                 if visible then
                     if not record.gui or not record.gui.Parent then makeMarker(record, adornee) end
-                    record.gui.Adornee = adornee
+                    record.adornee = adornee
                     record.gui.Enabled = true
                     local isOwner = owner == character
                     local opponent = playing and LocalPlayer.Team and player.Team and player.Team ~= LocalPlayer.Team
@@ -487,10 +505,10 @@ do
                     local prefix = isOwner and "BALL | " or ""
                     if playing and next(animationInfo) and record.animator then
                         local state = record.state
-                        local cap = low == high and tostring(high) or ("%d–%d"):format(low, high)
+                        local cap = low == high and tostring(high) or ("%d-%d"):format(low, high)
                         local remaining
                         if player:GetAttribute("InfiniteDribbles") == true then
-                            remaining, cap = "∞", "∞"
+                            remaining, cap = "INF", "INF"
                         elseif state.specialUntil > now or not state.known then
                             remaining = "?"
                         elseif state.exhaustedUntil > now then
@@ -499,7 +517,7 @@ do
                             local minimum = math.max(0, low - state.used)
                             local maximum = math.max(0, high - state.used)
                             remaining = minimum == maximum and ("~%d"):format(maximum)
-                                or ("~%d–%d"):format(minimum, maximum)
+                                or ("~%d-%d"):format(minimum, maximum)
                         end
                         local counter = ("%sDRIBBLES %s / %s"):format(prefix, remaining, cap)
                         if text:find("DRIBBLE READY", 1, true) or text:find("DRIBBLE ? /", 1, true) then
@@ -1729,21 +1747,28 @@ end
         end
         return true
     end
-    local function perfectPath(origin, target)
-        local above = target + Vector3.new(0, 3, 0)
+    local function perfectArc(origin, target)
+        local gravity = Workspace.Gravity
+        if gravity <= 0 then return end
         local distance = Vector2.new(target.X - origin.X, target.Z - origin.Z).Magnitude
-        local height = config.ShotArcControl and shotArcHeight or math.clamp(distance * 0.12, 4, 18)
+        local apex = math.max(origin.Y, target.Y) + math.clamp(24 + distance * 0.32, 42, 110)
+        local upward = math.sqrt(2 * gravity * (apex - origin.Y))
+        local hoopTime = upward / gravity + math.sqrt(2 * (apex - target.Y) / gravity)
+        local velocity = Vector3.new((target.X - origin.X) / hoopTime, upward, (target.Z - origin.Z) / hoopTime)
+        local duration = upward / gravity + math.sqrt(2 * (apex - target.Y + 4) / gravity)
+        return velocity, duration, gravity, hoopTime
+    end
+    local function perfectPath(origin, target)
+        local velocity, duration, gravity, hoopTime = perfectArc(origin, target)
+        if not velocity then return end
         local points, length, previous = {{Position = origin, Distance = 0}}, 0, origin
-        for i = 1, 64 do
-            local t = i / 64
-            local point = origin + (above - origin) * t + Vector3.new(0, 4 * height * t * (1 - t), 0)
+        for i = 1, 96 do
+            local t = duration * i / 96
+            local point = origin + velocity * t - Vector3.new(0, gravity * t * t * 0.5, 0)
             length += (point - previous).Magnitude
             points[#points + 1], previous = {Position = point, Distance = length}, point
         end
-        local finish = target - Vector3.new(0, 4, 0)
-        length += (finish - previous).Magnitude
-        points[#points + 1] = {Position = finish, Distance = length}
-        return points, length
+        return points, length, velocity, duration, gravity, hoopTime
     end
     local function pathPoint(points, distance, index)
         index = index or 1
@@ -1820,6 +1845,7 @@ end
         if mode == "Perfect" then
             flight.Hoop = request.hoop
             flight.Points, flight.Length = perfectPath(ball.Position, request.hoop.Position)
+            if not flight.Points then return end
             flight.Progress, flight.Index = 0, 1
             flight.Deadline = os.clock() + flight.Length / flight.Speed + 4
         end
@@ -2143,6 +2169,7 @@ end
             makeTrajectory()
             hideTrajectory()
             local points, length = perfectPath(origin, target)
+            if not points then return end
             for i = 0, 120 do
                 trajectoryPoints[i + 1].WorldPosition = pathPoint(points, length * i / 120)
                 if i > 0 then trajectoryBeams[i].Enabled = true end
