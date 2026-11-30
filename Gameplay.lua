@@ -577,10 +577,12 @@ end
 do
     local active
     local radius = 60
+    local attemptWindow = 0.25
 
     local function getRadius(character)
         return radius
     end
+
     local function stop()
         local run = active
         active = nil
@@ -601,25 +603,42 @@ do
 
     local function isStealName(name)
         local normalized = name:lower():gsub("[^%w]", "")
-        if normalized:find("ball", 1, true) or normalized:find("enemy", 1, true)
-            or normalized:match("^stealcutsceneclone") then return false end
-        return normalized:find("steal", 1, true) ~= nil or normalized == "tendrilsnatch"
-            or normalized == "interceptstart" or normalized == "interceptpass"
+        if normalized:find("ball", 1, true)
+            or normalized:find("enemy", 1, true)
+            or normalized:match("^stealcutsceneclone") then
+            return false
+        end
+        return normalized:find("steal", 1, true) ~= nil
+            or normalized == "tendrilsnatch"
+            or normalized == "interceptstart"
+            or normalized == "interceptpass"
     end
 
     local function start()
         stop()
-        local run = {Animators = {}, Seen = setmetatable({}, {__mode = "k"}), LastAttempt = -math.huge}
+        local run = {
+            Animators = {},
+            Seen = setmetatable({}, {__mode = "k"}),
+            Class = setmetatable({}, {__mode = "k"}),
+            LastByPlayer = setmetatable({}, {__mode = "k"}),
+            LastAttempt = -math.huge,
+        }
         active = run
+
         local stealIds = {}
         for _, id in ipairs({
-            "106268822474526", "132607768946898", "106903161138795", "131574882743115",
-            "73640455275496", "126262323536082", "81542122210068", "81049706464899",
-            "92687547264709", "115234986825930", "123028332466017", "101734348399377",
-            "103136446200160", "104710378016782", "109712944855870", "93151149202105",
+            "106268822474526", "132607768946898",
+            "106903161138795", "131574882743115",
+            "73640455275496", "126262323536082",
+            "81542122210068", "81049706464899",
+            "92687547264709", "115234986825930",
+            "123028332466017", "101734348399377",
+            "103136446200160", "104710378016782",
+            "109712944855870", "93151149202105",
         }) do
             stealIds[id] = true
         end
+
         local assets = ReplicatedStorage:FindFirstChild("Assets")
         for _, folderName in ipairs({"Animations", "StyleAnimations"}) do
             local folder = assets and assets:FindFirstChild(folderName)
@@ -631,15 +650,35 @@ do
             end
         end
 
+        local function isStealTrack(track)
+            local known = run.Class[track]
+            if known ~= nil then return known end
+
+            local animation = track.Animation
+            local id = animation and animation.AnimationId:match("%d+")
+            local result = (id ~= nil and stealIds[id] == true)
+                or (animation ~= nil and isStealName(animation.Name))
+                or isStealName(track.Name)
+
+            if result or id then run.Class[track] = result end
+            return result
+        end
+
         local function clickDribble(button)
             local signal = button.MouseButton1Click
             if type(getconnections) == "function" then
                 local ok, connections = pcall(getconnections, signal)
                 local fired = false
-                for _, connection in ipairs(ok and type(connections) == "table" and connections or {}) do
-                    local enabledOk, enabled = pcall(function() return connection.Enabled end)
+                for _, connection in ipairs(
+                    ok and type(connections) == "table" and connections or {}
+                ) do
+                    local enabledOk, enabled = pcall(function()
+                        return connection.Enabled
+                    end)
                     if not enabledOk or enabled ~= false then
-                        local fnOk, fn = pcall(function() return connection.Function end)
+                        local fnOk, fn = pcall(function()
+                            return connection.Function
+                        end)
                         local success = fnOk and type(fn) == "function" and pcall(fn)
                         if not success then
                             success = pcall(function() connection:Fire() end)
@@ -649,25 +688,41 @@ do
                 end
                 if fired then return true end
             end
-            return type(firesignal) == "function" and pcall(firesignal, signal) or false
+            return type(firesignal) == "function"
+                and pcall(firesignal, signal) or false
         end
 
         local function react(player, character, track, source)
-            if active ~= run or ScriptUnloaded or run.Busy or run.Seen[track]
-                or not isOpponent(player) or player.Character ~= character then return end
+            if active ~= run or ScriptUnloaded or run.Busy or run.Seen[track] then
+                return
+            end
+            if not isStealTrack(track) then return end
+            if not isOpponent(player) or player.Character ~= character then return end
+
             local myCharacter = LocalPlayer.Character
             local root = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
             local enemyRoot = character:FindFirstChild("HumanoidRootPart")
             local humanoid = myCharacter and myCharacter:FindFirstChildOfClass("Humanoid")
             if not root or not enemyRoot or not humanoid or humanoid.Health <= 0 then return end
             if (root.Position - enemyRoot.Position).Magnitude > getRadius(character) then return end
-            local animation = track.Animation
-            local id = animation and animation.AnimationId:match("%d+")
-            if not (id and stealIds[id]) and not (animation and isStealName(animation.Name))
-                and not isStealName(track.Name) then return end
-            if source ~= "AnimationPlayed" and track.TimePosition > 0.55 * math.max(1, track.Speed) then return end
+
+            if source ~= "AnimationPlayed"
+                and track.TimePosition > 0.55 * math.max(1, track.Speed) then
+                return
+            end
+
             local now = os.clock()
-            if now - run.LastAttempt < 0.04 or userInputService:GetFocusedTextBox() then return end
+            if now - run.LastAttempt < 0.04
+                or userInputService:GetFocusedTextBox() then
+                return
+            end
+
+            local lastForPlayer = run.LastByPlayer[player]
+            if lastForPlayer and now - lastForPlayer < attemptWindow then
+                run.Seen[track] = true
+                return
+            end
+
             local gameValues = ReplicatedStorage:FindFirstChild("GameValues")
             local state = gameValues and gameValues:FindFirstChild("State")
             if not state or state.Value ~= "Playing" then return end
@@ -692,20 +747,36 @@ do
 
             run.Seen[track] = true
             run.LastAttempt = now
+            run.LastByPlayer[player] = now
             run.Busy = true
-            local ok, fired = pcall(clickDribble, button)
-            run.Busy = false
-            if not ok or not fired then run.Seen[track] = nil end
+
+            task.spawn(function()
+                if active ~= run or ScriptUnloaded then run.Busy = false; return end
+                local ok, fired = pcall(clickDribble, button)
+                run.Busy = false
+                if not ok or not fired then
+                    run.Seen[track] = nil
+                    run.LastByPlayer[player] = nil
+                end
+            end)
+        end
+
+        local function isArmed(myCharacter)
+            local humanoid = myCharacter and myCharacter:FindFirstChildOfClass("Humanoid")
+            if not humanoid or humanoid.Health <= 0 then return false end
+            local gameValues = ReplicatedStorage:FindFirstChild("GameValues")
+            local state = gameValues and gameValues:FindFirstChild("State")
+            return state ~= nil and state.Value == "Playing"
         end
 
         local function scan()
-
             if active ~= run then return end
             if ScriptUnloaded then stop(); return end
-            if run.Busy then return end
+
             local current = {}
             local myCharacter = LocalPlayer.Character
             local root = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+            local armed
             for _, player in ipairs(Players:GetPlayers()) do
                 if active ~= run then return end
                 local character = player.Character
@@ -715,14 +786,22 @@ do
                     current[animator] = true
                     if not run.Animators[animator] then
                         run.Animators[animator] = animator.AnimationPlayed:Connect(function(track)
+                            if not isStealTrack(track) then return end
                             run.Seen[track] = nil
                             react(player, character, track, "AnimationPlayed")
                         end)
                     end
                     local enemyRoot = character:FindFirstChild("HumanoidRootPart")
-                    if root and enemyRoot and (root.Position - enemyRoot.Position).Magnitude <= getRadius(character) then
-                        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-                            if track.IsPlaying then react(player, character, track, "PreSimulation") end
+                    if root and enemyRoot
+                        and (root.Position - enemyRoot.Position).Magnitude <= getRadius(character) then
+                        if armed == nil then armed = isArmed(myCharacter) end
+                        if armed then
+                            for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                                if track.IsPlaying and not run.Seen[track]
+                                    and isStealTrack(track) then
+                                    react(player, character, track, "PreSimulation")
+                                end
+                            end
                         end
                     end
                 end
@@ -734,6 +813,7 @@ do
                 end
             end
         end
+
         scan()
         run.Scan = RunService.PreSimulation:Connect(scan)
     end
