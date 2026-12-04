@@ -191,6 +191,7 @@ local function watchCamera()
 end
 connect(workspace:GetPropertyChangedSignal('CurrentCamera'),watchCamera);watchCamera()
 local cursor=make('Frame',gui,{Name='LiquidationCursor',Size=UDim2.fromOffset(44,44),BackgroundTransparency=1,BorderSizePixel=0,Active=false,Visible=false,ZIndex=300})
+local cursorSpinner=make('Frame',cursor,{Name='CursorSpinner',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
 local function cursorLine(parent,a,b)
     local delta=b-a
     local length=delta.Magnitude
@@ -205,14 +206,15 @@ for index,degrees in ipairs({-90,40,140})do
     local direction=Vector2.new(math.cos(angle),math.sin(angle))
     local tangent=Vector2.new(-direction.Y,direction.X)
     local center=Vector2.new(22,22)
-    local tip=center+direction*7.5
-    local outer=center+direction*13
-    local arrow=make('Frame',cursor,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
+    local tip=center+direction*2.9
+    local outer=center+direction*8.4
+    local arrow=make('Frame',cursorSpinner,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
     cursorLine(arrow,outer+tangent*2.5,tip)
     cursorLine(arrow,tip,outer-tangent*2.5)
 end
 local cursorOwned,cursorPrevious,cursorFocused=false,true,true
 local cursorPoint
+local cursorAngle=0
 local cursorRegions={window}
 local function releaseCursor()
     cursorPoint=nil
@@ -250,6 +252,9 @@ local function updateCursor(dt)
     if not cursorInside(mouse)then releaseCursor();return end
     if not cursorOwned then cursorPrevious=UIS.MouseIconEnabled;cursorOwned=true;cursorPoint=mouse end
     UIS.MouseIconEnabled=false
+    local elapsed=math.clamp(tonumber(dt)or 0,0,.1)
+    cursorAngle=(cursorAngle+30*elapsed)%360
+    cursorSpinner.Rotation=cursorAngle
     local alpha=1-math.exp(-55*math.clamp(tonumber(dt)or 1/60,0,.1))
     cursorPoint=cursorPoint and cursorPoint:Lerp(mouse,alpha)or mouse
     local lag=mouse-cursorPoint
