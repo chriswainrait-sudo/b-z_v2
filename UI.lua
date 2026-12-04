@@ -205,36 +205,71 @@ for index,degrees in ipairs({-90,40,140})do
     local direction=Vector2.new(math.cos(angle),math.sin(angle))
     local tangent=Vector2.new(-direction.Y,direction.X)
     local center=Vector2.new(22,22)
-    local tip=center+direction*3.5
-    local outer=center+direction*9
+    local tip=center+direction*7.5
+    local outer=center+direction*13
     local arrow=make('Frame',cursor,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
     cursorLine(arrow,outer+tangent*2.5,tip)
     cursorLine(arrow,tip,outer-tangent*2.5)
 end
 local cursorOwned,cursorPrevious,cursorFocused=false,true,true
 local cursorPoint
+local cursorRegions={window}
 local function releaseCursor()
     cursorPoint=nil
     if cursor.Parent then cursor.Visible=false end
     if cursorOwned then UIS.MouseIconEnabled=cursorPrevious;cursorOwned=false end
 end
-connect(UIS.WindowFocusReleased,function()cursorFocused=false;releaseCursor()end)
-connect(UIS.WindowFocused,function()cursorFocused=true end)
-connect(RunService.RenderStepped,function(dt)
-    if not alive or ScriptUnloaded or not gui.Enabled or not window.Visible or not UIS.MouseEnabled or not cursorFocused then releaseCursor();return end
+local function visibleRegion(object)
+    local node=object
+    while node and node~=gui do
+        if node:IsA('GuiObject')and not node.Visible then return false end
+        node=node.Parent
+    end
+    return node==gui
+end
+local function cursorInside(mouse)
+    for i=#cursorRegions,1,-1 do
+        local region=cursorRegions[i]
+        if not region.Parent then table.remove(cursorRegions,i)
+        elseif visibleRegion(region)then
+            local origin,size=region.AbsolutePosition,region.AbsoluteSize
+            if mouse.X>=origin.X and mouse.X<=origin.X+size.X and mouse.Y>=origin.Y and mouse.Y<=origin.Y+size.Y then return true end
+        end
+    end
+    local ok,objects=pcall(function()return gui.Parent:GetGuiObjectsAtPosition(mouse.X,mouse.Y)end)
+    if ok and type(objects)=='table'then
+        for _,object in ipairs(objects)do
+            if object~=cursor and not object:IsDescendantOf(cursor)and object:IsDescendantOf(gui)and visibleRegion(object)then return true end
+        end
+    end
+    return false
+end
+local function updateCursor(dt)
+    if not alive or ScriptUnloaded or not gui.Enabled or not UIS.MouseEnabled or not cursorFocused then releaseCursor();return end
     local mouse=UIS:GetMouseLocation()
-    local origin,size=window.AbsolutePosition,window.AbsoluteSize
-    local inside=mouse.X>=origin.X and mouse.X<=origin.X+size.X and mouse.Y>=origin.Y and mouse.Y<=origin.Y+size.Y
-    if not inside then releaseCursor();return end
-    if not cursorOwned then cursorPrevious=UIS.MouseIconEnabled;cursorOwned=true end
+    if not cursorInside(mouse)then releaseCursor();return end
+    if not cursorOwned then cursorPrevious=UIS.MouseIconEnabled;cursorOwned=true;cursorPoint=mouse end
     UIS.MouseIconEnabled=false
     local alpha=1-math.exp(-55*math.clamp(tonumber(dt)or 1/60,0,.1))
     cursorPoint=cursorPoint and cursorPoint:Lerp(mouse,alpha)or mouse
     local lag=mouse-cursorPoint
     if lag.Magnitude>6 then cursorPoint=mouse-lag.Unit*6 end
     cursor.Position=UDim2.fromOffset(cursorPoint.X-22,cursorPoint.Y-22);cursor.Visible=true
+end
+connect(UIS.WindowFocusReleased,function()cursorFocused=false;releaseCursor()end)
+connect(UIS.WindowFocused,function()cursorFocused=true;updateCursor(0)end)
+connect(UIS.InputChanged,function(input)
+    if input.UserInputType==Enum.UserInputType.MouseMovement then updateCursor(0)end
 end)
-RegisterUnloadCallback(releaseCursor)
+connect(window.MouseEnter,function()updateCursor(0)end)
+connect(window.MouseLeave,function()updateCursor(0)end)
+local cursorRenderName='LiquidationBBZCursor'
+local cursorBound=pcall(function()RunService:BindToRenderStep(cursorRenderName,Enum.RenderPriority.Last.Value+20,updateCursor)end)
+if not cursorBound then connect(RunService.RenderStepped,updateCursor)end
+RegisterUnloadCallback(function()
+    if cursorBound then pcall(RunService.UnbindFromRenderStep,RunService,cursorRenderName)end
+    releaseCursor()
+end)
 
 local sidebar=frame(window,0,0,282,650,bg);sidebar.BackgroundTransparency=1;sidebar.Size=UDim2.new(0,282,1,0)
 local sidebarRule=frame(window,282,0,1,650,Color3.fromRGB(43,44,44));sidebarRule.Size=UDim2.new(0,1,1,0)
@@ -324,7 +359,7 @@ local function notify(title,message,kind,iconName)
     toastOrder+=1
     local card=make('CanvasGroup',toastHost,{Name='Toast',Size=UDim2.new(1,0,0,88),BackgroundColor3=Color3.fromRGB(19,21,21),BackgroundTransparency=.04,GroupTransparency=1,BorderSizePixel=0,LayoutOrder=toastOrder})
     corner(card,8);stroke(card,Color3.fromRGB(65,68,67),.4)
-    table.insert(toasts,card)
+    table.insert(toasts,card);cursorRegions[#cursorRegions+1]=card
     local accent=kind=='error'and Color3.fromRGB(217,118,123)or Color3.fromRGB(145,155,201)
     local rail=frame(card,0,13,2,58,accent);corner(rail,2)
     icon(card,iconName or (kind=='error'and 'error'or 'info'),15,24,24)
@@ -383,7 +418,7 @@ confirmAction=function(action)
     for i=1,3 do
         local shadow=frame(veil,0,0,392+i*8,222+i*8,Color3.new(0,0,0));shadow.AnchorPoint=Vector2.new(.5,.5);shadow.Position=UDim2.fromScale(.5,.5);shadow.BackgroundTransparency=.91;shadow.ZIndex=101;corner(shadow,10+i*2)
     end
-    local dialog=make('CanvasGroup',veil,{Name='ConfirmationDialog',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(392,222),BackgroundColor3=Color3.fromRGB(18,19,21),BorderSizePixel=0,GroupTransparency=1,ZIndex=102})
+    local dialog=make('CanvasGroup',veil,{Name='ConfirmationDialog',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(392,222),BackgroundColor3=bg,BackgroundTransparency=window.BackgroundTransparency,BorderSizePixel=0,GroupTransparency=1,ZIndex=102})
     corner(dialog,10);stroke(dialog,Color3.fromRGB(68,70,75),.35)
     local motion=make('UIScale',dialog,{Scale=.97})
     local accent=unload and Color3.fromRGB(202,141,145)or Color3.fromRGB(183,191,204)
@@ -529,7 +564,7 @@ local function dropdown(parent,id,title,y,values,default)
         if options[id] and options[id].Disabled then return end
         if popup then local old=popup;popup=nil;old:Destroy();return end
         local menuHeight=math.min(280,#values*34+12)
-        popup=make('ScrollingFrame',window,{Position=UDim2.new(),Size=UDim2.fromOffset(238,menuHeight),BackgroundColor3=Color3.fromRGB(19,20,22),BorderSizePixel=0,ScrollBarThickness=2,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.new()});popup.Name='DropdownMenu';popup.ZIndex=20;corner(popup,7);stroke(popup,Color3.fromRGB(66,68,71),.35)
+        popup=make('ScrollingFrame',window,{Position=UDim2.new(),Size=UDim2.fromOffset(238,menuHeight),BackgroundColor3=Color3.fromRGB(19,20,22),BorderSizePixel=0,ScrollBarThickness=2,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.new()});popup.Name='DropdownMenu';cursorRegions[#cursorRegions+1]=popup;popup.ZIndex=20;corner(popup,7);stroke(popup,Color3.fromRGB(66,68,71),.35)
         local relative=(b.AbsolutePosition-window.AbsolutePosition)/scale.Scale
         popup.Position=UDim2.fromOffset(math.clamp(relative.X,0,layoutWidth-238),math.min(relative.Y+42,layoutHeight-menuHeight-8))
         for i,value in ipairs(values)do
