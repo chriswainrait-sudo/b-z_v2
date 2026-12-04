@@ -2689,7 +2689,6 @@ end
         {"InfiniteDribble", "Infinite Dribble", "Unlimited local Dribble uses with no series limit or cooldown"},
         {"SilentAimShot", "Silent Aim", "Aims ordinary shot releases at your scoring hoop without moving the camera"},
         {"PerfectShot", "Perfect Shot", "Guides your shot into the hoop. Does not work with a VPN or ping above 100–120 ms."},
-        {"BallSpeed", "Ball Speed", "Adjusts the speed of your shots and passes."},
         {"ShotTrajectory", "Shot Trajectory", "Preview the shot arc and estimated first landing point while holding the ball"},
         {"QuickRelease", "Quick Release", "Attempt an earlier release for ordinary forward shots; server acceptance may vary"},
         {"ShotArcControl", "Shot Arc Control", "Set the arc height of ordinary shots; also updates the trajectory preview"},
@@ -2708,12 +2707,6 @@ end
                     if type(value) == "number" and value == value then silentAimRange = math.clamp(value, 15, 200) end
                 end,
             })
-        elseif key == "BallSpeed" then
-            Tabs.Main:AddSlider("BallSpeedMultiplier", {Title = "Ball Speed (%)", Default = 100, Min = 50, Max = 150,
-                Description = "100% is normal speed. Lower slows the ball; higher speeds it up.", Step = 5, Rounding = 0,
-                Callback = function(value)
-                    if type(value) == "number" and value == value then ballSpeedMultiplier = math.clamp(value, 50, 150) / 100 end
-                end})
         elseif key == "ShotArcControl" then
             Tabs.Main:AddSlider("ShotArcHeight", {Title = "Shot Arc Height", Default = 10, Min = 3, Max = 30,
                 Step = 1, Rounding = 0, Callback = function(value)
@@ -2722,6 +2715,14 @@ end
         end
     end
     if IS_PREMIUM_USER == true then
+        Tabs.Premium:AddToggle("BallSpeed", {Title = "Ball Speed", Default = false,
+            Description = "Adjusts the speed of your shots and passes. Requires ping below 115-120 ms.",
+            Callback = function(value) setFeature("BallSpeed", value) end})
+            Tabs.Premium:AddSlider("BallSpeedMultiplier", {Title = "Ball Speed (%)", Default = 100, Min = 50, Max = 150,
+                Description = "100% is normal speed. Lower slows the ball; higher speeds it up.", Step = 5, Rounding = 0,
+                Callback = function(value)
+                    if type(value) == "number" and value == value then ballSpeedMultiplier = math.clamp(value, 50, 150) / 100 end
+                end})
         Tabs.Premium:AddToggle("BallManipulation", {Title = "Ball Manipulation", Default = false,
             ShowDescription = true, Description = "Won't work with ping > 120 ms or VPN",
             DescriptionColor = Color3.fromRGB(255, 182, 72),
