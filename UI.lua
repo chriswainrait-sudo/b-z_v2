@@ -167,7 +167,8 @@ local parent
 if type(gethui)=='function' then local ok,result=pcall(gethui);if ok then parent=result end end
 local ok=pcall(function()gui.Parent=parent or game:GetService('CoreGui')end)
 if not ok then gui.Parent=player:WaitForChild('PlayerGui')end
-local layoutWidth,layoutHeight=868,desktop and 578 or 650
+local mobileBaseScale=620/868
+local layoutWidth,layoutHeight=868,desktop and 578 or 390/mobileBaseScale
 local window=frame(gui,0,0,layoutWidth,layoutHeight,bg)
 window.BackgroundTransparency=.03
 window.Name='Window';window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);corner(window,10);stroke(window,Color3.fromRGB(48,50,49),.5)
@@ -175,7 +176,11 @@ local scale=make('UIScale',window,{Scale=1})
 local function fit()
     local cam=workspace.CurrentCamera
     local size=cam and cam.ViewportSize or Vector2.new(1280,720)
-    scale.Scale=math.min(1,(size.X-24)/layoutWidth,(size.Y-24)/layoutHeight)
+    if desktop then
+        scale.Scale=math.min(1,(size.X-24)/layoutWidth,(size.Y-24)/layoutHeight)
+    else
+        scale.Scale=mobileBaseScale*math.min(1,math.max(.1,(size.X-24)/620),math.max(.1,(size.Y-64)/390))
+    end
 end
 fit()
 local viewportConnection
