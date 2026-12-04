@@ -205,11 +205,11 @@ for index,degrees in ipairs({-90,40,140})do
     local direction=Vector2.new(math.cos(angle),math.sin(angle))
     local tangent=Vector2.new(-direction.Y,direction.X)
     local center=Vector2.new(22,22)
-    local tip=center+direction*8
-    local outer=center+direction*15
+    local tip=center+direction*2.5
+    local outer=center+direction*8
     local arrow=make('Frame',cursor,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
-    cursorLine(arrow,outer+tangent*3.5,tip)
-    cursorLine(arrow,tip,outer-tangent*3.5)
+    cursorLine(arrow,outer+tangent*2.5,tip)
+    cursorLine(arrow,tip,outer-tangent*2.5)
 end
 local cursorOwned,cursorPrevious,cursorFocused=false,true,true
 local cursorPoint
@@ -1426,7 +1426,7 @@ connect(RunService.RenderStepped,function(dt)
     if not dragTarget then return end
     if not alive or ScriptUnloaded or not window.Visible then dragTarget=nil;return end
     local current,target=window.Position,dragTarget
-    local alpha=1-math.exp(-28*math.clamp(tonumber(dt)or 1/60,0,.1))
+    local alpha=1-math.exp(-17*math.clamp(tonumber(dt)or 1/60,0,.1))
     window.Position=UDim2.new(current.X.Scale+(target.X.Scale-current.X.Scale)*alpha,current.X.Offset+(target.X.Offset-current.X.Offset)*alpha,current.Y.Scale+(target.Y.Scale-current.Y.Scale)*alpha,current.Y.Offset+(target.Y.Offset-current.Y.Offset)*alpha)
     if math.abs(target.X.Offset-window.Position.X.Offset)+math.abs(target.Y.Offset-window.Position.Y.Offset)<.05 then window.Position=target;dragTarget=nil end
 end)
