@@ -576,7 +576,7 @@ end
 
 do
     local active
-    local radius = 60
+    local radius = 30
     local attemptWindow = 0.25
 
     local function getRadius(character)
@@ -820,12 +820,17 @@ do
 
     Tabs.Main:AddToggle("AutoDribble", {
         Title = "Auto Dribble",
-        Description = "Dribbles when an opponent starts a steal within 60 studs",
+        Description = "Dribbles when an opponent starts a steal within the selected radius.",
         Default = false,
         Callback = function(value)
             if value and not ScriptUnloaded then start() else stop() end
         end,
     })
+    Tabs.Main:AddSlider("AutoDribbleRange", {Title = "Auto Dribble Range", Default = 30, Min = 25, Max = 35, Step = 1, Rounding = 0,
+        Description = "Triggers at or below this distance in studs.",
+        Callback = function(value)
+            if type(value) == "number" and value == value then radius = math.clamp(value, 25, 35) end
+        end})
     RegisterUnloadCallback(stop)
 end
 
@@ -980,6 +985,7 @@ Tabs.Main:AddToggle("NoRagdoll", {
 
 do
     local modes = {Base = false, NoAnimation = false}
+    local blockRadius = 20
     local watched = {}
     local faded = setmetatable({}, {__mode = "k"})
     local lastAttempt, quietUntil = -math.huge, 0
@@ -1077,7 +1083,7 @@ do
         if not id or not shotIds[id] then return end
         local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local other = character:FindFirstChild("HumanoidRootPart")
-        if root and other and (root.Position - other.Position).Magnitude <= 25 and GetCurrentBall() then attempt() end
+        if root and other and (root.Position - other.Position).Magnitude <= blockRadius and GetCurrentBall() then attempt() end
     end
     local function scan()
         if not AutoBlockEnabled or ScriptUnloaded then return end
@@ -1112,8 +1118,13 @@ do
         refresh()
     end
     NexusUI.State.SetAutoBlockMode = setMode
-    Tabs.Main:AddToggle("AutoBlock", {Title = "Auto Block", Description = "Automatically blocks nearby shots within 25 studs.", Default = false,
+    Tabs.Main:AddToggle("AutoBlock", {Title = "Auto Block", Description = "Automatically blocks shots at or below the selected distance.", Default = false,
         Callback = function(value) setMode("Base", value) end})
+    Tabs.Main:AddSlider("AutoBlockRange", {Title = "Auto Block Range", Default = 20, Min = 10, Max = 20, Step = 1, Rounding = 0,
+        Description = "Triggers at or below this distance in studs.",
+        Callback = function(value)
+            if type(value) == "number" and value == value then blockRadius = math.clamp(value, 10, 20) end
+        end})
     RegisterUnloadCallback(function()
         AutoBlockEnabled = false
         clear()
