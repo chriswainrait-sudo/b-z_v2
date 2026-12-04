@@ -717,8 +717,7 @@ function Window:AddTab(data)
         local side=column=='Right'and 2 or column=='Left'and 1 or self.SectionCount%2==1 and 1 or 2
         local panel=frame(self.Columns[side],0,0,276,0);panel.Size=UDim2.new(1,0,0,0);panel.AutomaticSize=Enum.AutomaticSize.Y
         panel.BackgroundTransparency=.38;panel.LayoutOrder=self.SectionCount;corner(panel,6);stroke(panel,Color3.fromRGB(38,39,39),.72)
-        label(panel,tostring(title or ''),18,8,238,24,12,textColor)
-        local content=frame(panel,0,35,276,0);content.Size=UDim2.new(1,0,0,0);content.AutomaticSize=Enum.AutomaticSize.Y;content.BackgroundTransparency=1
+        local content=frame(panel,0,8,276,0);content.Size=UDim2.new(1,0,0,0);content.AutomaticSize=Enum.AutomaticSize.Y;content.BackgroundTransparency=1
         make('UIListLayout',content,{SortOrder=Enum.SortOrder.LayoutOrder})
         make('UIPadding',content,{PaddingBottom=UDim.new(0,8)})
         local section={Frame=panel,Content=content}
