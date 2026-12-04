@@ -391,12 +391,12 @@ local function rule(parent,y,w)frame(parent,20,y,w-40,1,Color3.fromRGB(43,47,43)
 local function toggle(parent,id,title,y,default)
     local row=make('TextButton',parent,{Position=UDim2.fromOffset(0,y),Size=UDim2.new(1,0,0,48),BackgroundTransparency=1,Text='',AutoButtonColor=false})
     label(row,title,20,0,190,48,13)
-    local track=frame(row,0,13,42,22,Color3.fromRGB(50,52,52));track.Name="ToggleTrack";track.AnchorPoint=Vector2.new(1,0);track.Position=UDim2.new(1,-19,0,13);track.BackgroundTransparency=.12;corner(track,22)
-    local knob=frame(track,2,2,18,18,Color3.fromRGB(83,86,85));knob.Name="ToggleKnob";make("UICorner",knob,{CornerRadius=UDim.new(1,0)})
+    local track=frame(row,0,15,42,18,Color3.fromRGB(50,52,52));track.Name="ToggleTrack";track.AnchorPoint=Vector2.new(1,0);track.Position=UDim2.new(1,-19,0,15);track.BackgroundTransparency=.12;corner(track,22)
+    local knob=frame(track,2,2,14,14,Color3.fromRGB(83,86,85));knob.Name="ToggleKnob";make("UICorner",knob,{CornerRadius=UDim.new(1,0)})
     local function set(value)
         state[id]=value==true
         tween(track,{BackgroundColor3=state[id]and Color3.fromRGB(66,69,68)or Color3.fromRGB(50,52,52)})
-        tween(knob,{Position=UDim2.fromOffset(state[id]and 22 or 2,2),BackgroundColor3=state[id]and Color3.fromRGB(220,223,221)or Color3.fromRGB(83,86,85)})
+        tween(knob,{Position=UDim2.fromOffset(state[id]and 26 or 2,2),BackgroundColor3=state[id]and Color3.fromRGB(220,223,221)or Color3.fromRGB(83,86,85)})
         if controlChanged then controlChanged(id,state[id])end
     end
     options[id]={SetValue=set};connect(row.Activated,function()if not options[id].Disabled then set(not state[id])end end);set(default)
