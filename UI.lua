@@ -190,6 +190,52 @@ local function watchCamera()
     fit()
 end
 connect(workspace:GetPropertyChangedSignal('CurrentCamera'),watchCamera);watchCamera()
+local cursor=make('Frame',gui,{Name='LiquidationCursor',Size=UDim2.fromOffset(44,44),BackgroundTransparency=1,BorderSizePixel=0,Active=false,Visible=false,ZIndex=300})
+local function cursorLine(parent,a,b)
+    local delta=b-a
+    local length=delta.Magnitude
+    local angle=math.deg(math.atan2(delta.Y,delta.X))
+    for i=1,2 do
+        local line=frame(parent,(a.X+b.X)*.5,(a.Y+b.Y)*.5,length+(i==1 and 2 or 0),i==1 and 5 or 2,i==1 and Color3.fromRGB(5,6,7)or Color3.fromRGB(247,249,250))
+        line.AnchorPoint=Vector2.new(.5,.5);line.Rotation=angle;line.ZIndex=i==1 and 300 or 301;line.Active=false;corner(line,i==1 and 3 or 1)
+    end
+end
+for index,degrees in ipairs({-90,40,140})do
+    local angle=math.rad(degrees)
+    local direction=Vector2.new(math.cos(angle),math.sin(angle))
+    local tangent=Vector2.new(-direction.Y,direction.X)
+    local center=Vector2.new(22,22)
+    local tip=center+direction*8
+    local outer=center+direction*15
+    local arrow=make('Frame',cursor,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
+    cursorLine(arrow,outer+tangent*3.5,tip)
+    cursorLine(arrow,tip,outer-tangent*3.5)
+end
+local cursorOwned,cursorPrevious,cursorFocused=false,true,true
+local cursorPoint
+local function releaseCursor()
+    cursorPoint=nil
+    if cursor.Parent then cursor.Visible=false end
+    if cursorOwned then UIS.MouseIconEnabled=cursorPrevious;cursorOwned=false end
+end
+connect(UIS.WindowFocusReleased,function()cursorFocused=false;releaseCursor()end)
+connect(UIS.WindowFocused,function()cursorFocused=true end)
+connect(RunService.RenderStepped,function(dt)
+    if not alive or ScriptUnloaded or not gui.Enabled or not window.Visible or not UIS.MouseEnabled or not cursorFocused then releaseCursor();return end
+    local mouse=UIS:GetMouseLocation()
+    local origin,size=window.AbsolutePosition,window.AbsoluteSize
+    local inside=mouse.X>=origin.X and mouse.X<=origin.X+size.X and mouse.Y>=origin.Y and mouse.Y<=origin.Y+size.Y
+    if not inside then releaseCursor();return end
+    if not cursorOwned then cursorPrevious=UIS.MouseIconEnabled;cursorOwned=true end
+    UIS.MouseIconEnabled=false
+    local alpha=1-math.exp(-55*math.clamp(tonumber(dt)or 1/60,0,.1))
+    cursorPoint=cursorPoint and cursorPoint:Lerp(mouse,alpha)or mouse
+    local lag=mouse-cursorPoint
+    if lag.Magnitude>6 then cursorPoint=mouse-lag.Unit*6 end
+    cursor.Position=UDim2.fromOffset(cursorPoint.X-22,cursorPoint.Y-22);cursor.Visible=true
+end)
+RegisterUnloadCallback(releaseCursor)
+
 local sidebar=frame(window,0,0,282,650,bg);sidebar.BackgroundTransparency=1;sidebar.Size=UDim2.new(0,282,1,0)
 local sidebarRule=frame(window,282,0,1,650,Color3.fromRGB(43,44,44));sidebarRule.Size=UDim2.new(0,1,1,0)
 frame(sidebar,0,30,282,1,Color3.fromRGB(43,44,44))
@@ -1355,27 +1401,35 @@ do
     })
 end
 
-local drag
+local drag,dragTarget
 local function dragZone(zone)
     zone.Active=true
     connect(zone.InputBegan,function(input)
-        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag={Input=input,Start=input.Position,Position=window.Position}end
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragTarget=nil;drag={Input=input,Start=input.Position,Position=window.Position}end
     end)
 end
-local dragHeader=frame(window,283,0,489,62);dragHeader.Size=UDim2.new(1,-379,0,62);dragHeader.BackgroundTransparency=1;dragZone(dragHeader)
-local brandDrag=frame(sidebar,20,35,210,25);brandDrag.BackgroundTransparency=1;dragZone(brandDrag)
+local dragHeader=frame(window,283,0,489,62);dragHeader.Size=UDim2.new(1,-379,0,62);dragHeader.Name='WindowDragZone';dragHeader.BackgroundTransparency=1;dragZone(dragHeader)
+local brandDrag=frame(sidebar,20,35,210,25);brandDrag.Name='BrandDragZone';brandDrag.BackgroundTransparency=1;dragZone(brandDrag)
 connect(UIS.InputChanged,function(input)
     if draggingSlider and(input==draggingSlider.Input or input.UserInputType==Enum.UserInputType.MouseMovement)then draggingSlider.Update(input.Position.X)end
     if drag and(input==drag.Input or input.UserInputType==Enum.UserInputType.MouseMovement)then
         local delta=input.Position-drag.Start;local p=drag.Position
-        window.Position=UDim2.new(p.X.Scale,p.X.Offset+delta.X,p.Y.Scale,p.Y.Offset+delta.Y)
+        dragTarget=UDim2.new(p.X.Scale,p.X.Offset+delta.X,p.Y.Scale,p.Y.Offset+delta.Y)
     end
 end)
 connect(UIS.InputEnded,function(input)
     if draggingSlider and(input==draggingSlider.Input or input.UserInputType==Enum.UserInputType.MouseButton1)then draggingSlider=nil end
     if drag and(input==drag.Input or input.UserInputType==Enum.UserInputType.MouseButton1)then drag=nil end
 end)
-connect(UIS.WindowFocusReleased,function()drag=nil;draggingSlider=nil end)
+connect(UIS.WindowFocusReleased,function()drag=nil;dragTarget=nil;draggingSlider=nil end)
+connect(RunService.RenderStepped,function(dt)
+    if not dragTarget then return end
+    if not alive or ScriptUnloaded or not window.Visible then dragTarget=nil;return end
+    local current,target=window.Position,dragTarget
+    local alpha=1-math.exp(-28*math.clamp(tonumber(dt)or 1/60,0,.1))
+    window.Position=UDim2.new(current.X.Scale+(target.X.Scale-current.X.Scale)*alpha,current.X.Offset+(target.X.Offset-current.X.Offset)*alpha,current.Y.Scale+(target.Y.Scale-current.Y.Scale)*alpha,current.Y.Offset+(target.Y.Offset-current.Y.Offset)*alpha)
+    if math.abs(target.X.Offset-window.Position.X.Offset)+math.abs(target.Y.Offset-window.Position.Y.Offset)<.05 then window.Position=target;dragTarget=nil end
+end)
 local asset=getcustomasset or getsynasset
 if type(asset)=='function'and type(writefile)=='function'then
     task.spawn(function()
