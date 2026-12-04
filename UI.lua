@@ -946,7 +946,7 @@ currentCloseKey=Enum.KeyCode.RightShift;waitingForKey=false
 local s
 if desktop then
     SettingsSection=Tabs.Settings:AddSection('Keybinds','Left')
-    s=controlRow(SettingsSection.Content,90)
+    s=controlRow(SettingsSection.Content,48)
     keybindRow=s
     keybindRowCorner=make('UICorner',s,{CornerRadius=UDim.new(0,0)})
     keybindTitle=label(s,'Interface key',20,8,180,32,13)
