@@ -205,11 +205,11 @@ function api.Destroy()
     if env.LiquidationBBZUI==api then env.LiquidationBBZUI=nil end
 end
 local confirmAction
-for i,color in ipairs({Color3.fromRGB(255,96,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)})do
+for i,color in ipairs({Color3.fromRGB(255,96,87),Color3.fromRGB(254,188,46),Color3.fromRGB(0,0,0)})do
     local hit=button(sidebar,'',7+(i-1)*18,3,18,24);hit.Name='WindowDot'..i;hit.BackgroundTransparency=1
     local dot=frame(hit,4,8,10,10,color);make('UICorner',dot,{CornerRadius=UDim.new(1,0)})
-    stroke(dot,Color3.new(0,0,0),.7)
-    local shine=frame(dot,2,1,5,2,Color3.new(1,1,1));shine.BackgroundTransparency=.75;corner(shine,2)
+    stroke(dot,i==3 and Color3.new(1,1,1)or Color3.new(0,0,0),i==3 and 0 or .7)
+    local shine=frame(dot,2,1,5,2,Color3.new(1,1,1));shine.BackgroundTransparency=i==3 and 1 or .75;corner(shine,2)
     hit.Active=false;hit.Selectable=false
 end
 local iconPaths={discord='https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/discord.png',aim='device/2x_web/ic_gps_fixed_white_48dp.png',eye='action/2x_web/ic_visibility_white_48dp.png',gear='action/2x_web/ic_settings_white_48dp.png',save='content/2x_web/ic_save_white_48dp.png',grid='navigation/2x_web/ic_apps_white_48dp.png',close='navigation/2x_web/ic_close_white_48dp.png',hide='content/2x_web/ic_remove_white_48dp.png',info='action/2x_web/ic_info_outline_white_48dp.png',error='alert/2x_web/ic_error_outline_white_48dp.png'}
@@ -344,6 +344,8 @@ local function selectTab(name)
 end
 local function tab(name,kind,index)
     local b=button(nav,'',0,0,258,40);b.Size=UDim2.new(1,-6,0,40);b.LayoutOrder=index;b.BackgroundColor3=Color3.fromRGB(26,27,27)
+    local separator=frame(b,12,39,234,1,Color3.fromRGB(43,44,44))
+    separator.Name='TabSeparator';separator.Size=UDim2.new(1,-24,0,1);separator.Position=UDim2.new(0,12,1,-1);separator.BackgroundTransparency=.18
     local caption=label(b,name,51,0,180,43,15,textColor);caption.Name="Caption"
     local tabIcon=icon(b,kind,25,12,19)
     local hover=false
@@ -948,10 +950,14 @@ if desktop then
     keyButton:FindFirstChild('UICorner').CornerRadius=UDim.new(0,4)
     keyBorder=stroke(keyButton,Color3.fromRGB(60,63,61),.8)
     keybindBadgeCorner=keyButton:FindFirstChild('UICorner');keybindBadgeStroke=keyBorder;keybindBadgeLabel=keyButton
-    local assignedLabel=label(s,'',20,45,230,34,11,muted);keybindHint=assignedLabel;assignedLabel.Size=UDim2.new(1,-40,0,34);assignedLabel.TextWrapped=true
+    keybindHint=nil
+    keyButton.AnchorPoint=Vector2.new(1,0);keyButton.Position=UDim2.new(1,-18,0,12)
     refreshKeyBinding=function()
-        keyButton.Text=bindingUI and '?'or'...'
-        assignedLabel.Text=bindingUI and 'Press a key. Escape cancels.'or ('Assigned: '..(state.ToggleUIKey or 'RightShift')..'  -  Click to change.')
+        keyButton.Text=bindingUI and '...'or (state.ToggleUIKey or 'RightShift')
+        local ok,measured=pcall(function()return game:GetService('TextService'):GetTextSize(keyButton.Text,12,Enum.Font.Roboto,Vector2.new(200,24)).X end)
+        local width=math.clamp(math.ceil(ok and measured or #keyButton.Text*7)+16,36,118)
+        keyButton.Size=UDim2.fromOffset(width,24)
+        keybindTitle.Size=UDim2.new(1,-width-48,0,32);keybindTitle.TextTruncate=Enum.TextTruncate.AtEnd
         tween(keyButton,{BackgroundColor3=bindingUI and Color3.fromRGB(41,43,42)or Color3.fromRGB(28,30,29),TextColor3=bindingUI and textColor or muted})
         tween(keyBorder,{Transparency=bindingUI and .3 or .8})
     end
