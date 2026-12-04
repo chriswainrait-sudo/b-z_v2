@@ -205,8 +205,8 @@ for index,degrees in ipairs({-90,40,140})do
     local direction=Vector2.new(math.cos(angle),math.sin(angle))
     local tangent=Vector2.new(-direction.Y,direction.X)
     local center=Vector2.new(22,22)
-    local tip=center+direction*2.5
-    local outer=center+direction*8
+    local tip=center+direction*3.5
+    local outer=center+direction*9
     local arrow=make('Frame',cursor,{Name='CursorArrow'..index,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
     cursorLine(arrow,outer+tangent*2.5,tip)
     cursorLine(arrow,tip,outer-tangent*2.5)
