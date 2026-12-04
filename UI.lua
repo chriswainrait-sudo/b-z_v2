@@ -138,11 +138,14 @@ env.LiquidationBBZUI = api
 local function connect(signal, fn)
     local c = signal:Connect(fn); connections[#connections+1] = c; return c
 end
+local themePaint,themeMapTween
 local function make(class, parent, props)
     local o = Instance.new(class)
     for k,v in pairs(props or {}) do o[k] = v end
     if (class=='TextLabel'or class=='TextButton'or class=='TextBox')and not (props and props.Font)then o.Font=Enum.Font.Roboto end
-    o.Parent = parent; return o
+    o.Parent = parent
+    if themePaint then task.defer(function()if alive and o.Parent then themePaint(o)end end)end
+    return o
 end
 local function corner(o, n) make('UICorner', o, {CornerRadius = UDim.new(0,n or 6)}) end
 local function stroke(o, color, transparency)
@@ -160,7 +163,7 @@ local function button(parent,text,x,y,w,h)
     corner(o,4); return o
 end
 local function tween(o,props)
-    if alive and o.Parent then TS:Create(o,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props):Play() end
+    if alive and o.Parent then TS:Create(o,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),themeMapTween and themeMapTween(o,props)or props):Play() end
 end
 local gui=make('ScreenGui',nil,{Name='LiquidationBBZUI',ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=40})
 local parent
@@ -190,6 +193,7 @@ local function watchCamera()
     fit()
 end
 connect(workspace:GetPropertyChangedSignal('CurrentCamera'),watchCamera);watchCamera()
+local cursorOrigin=make('Frame',gui,{Name='CursorCoordinateOrigin',Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(0,0),BackgroundTransparency=1,Active=false})
 local cursor=make('Frame',gui,{Name='LiquidationCursor',Size=UDim2.fromOffset(44,44),BackgroundTransparency=1,BorderSizePixel=0,Active=false,Visible=false,ZIndex=300})
 local cursorSpinner=make('Frame',cursor,{Name='CursorSpinner',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=300})
 local function cursorLine(parent,a,b)
@@ -235,13 +239,17 @@ local function cursorInside(mouse)
         if not region.Parent then table.remove(cursorRegions,i)
         elseif visibleRegion(region)then
             local origin,size=region.AbsolutePosition,region.AbsoluteSize
-            if mouse.X>=origin.X and mouse.X<=origin.X+size.X and mouse.Y>=origin.Y and mouse.Y<=origin.Y+size.Y then return true end
-        end
-    end
-    local ok,objects=pcall(function()return gui.Parent:GetGuiObjectsAtPosition(mouse.X,mouse.Y)end)
-    if ok and type(objects)=='table'then
-        for _,object in ipairs(objects)do
-            if object~=cursor and not object:IsDescendantOf(cursor)and object:IsDescendantOf(gui)and visibleRegion(object)then return true end
+            if mouse.X>=origin.X and mouse.X<=origin.X+size.X and mouse.Y>=origin.Y and mouse.Y<=origin.Y+size.Y then
+                local rounding=region:FindFirstChildOfClass('UICorner')
+                local radius=0
+                if rounding then
+                    local visualScale=(region==window or region:IsDescendantOf(window))and scale.Scale or 1
+                    radius=math.min(math.min(size.X,size.Y)*.5,rounding.CornerRadius.Scale*math.min(size.X,size.Y)+rounding.CornerRadius.Offset*visualScale)
+                end
+                local nearestX=math.clamp(mouse.X,origin.X+radius,origin.X+size.X-radius)
+                local nearestY=math.clamp(mouse.Y,origin.Y+radius,origin.Y+size.Y-radius)
+                if (mouse.X-nearestX)^2+(mouse.Y-nearestY)^2<=radius^2 then return true end
+            end
         end
     end
     return false
@@ -249,7 +257,11 @@ end
 local function updateCursor(dt)
     if not alive or ScriptUnloaded or not gui.Enabled or not UIS.MouseEnabled or not cursorFocused then releaseCursor();return end
     local mouse=UIS:GetMouseLocation()
-    if not cursorInside(mouse)then releaseCursor();return end
+    local inset=Vector2.new()
+    local insetOK,value=pcall(function()return GuiService:GetGuiInset()end)
+    if insetOK and value then inset=value end
+    local guiMouse=mouse-inset
+    if not cursorInside(guiMouse)then releaseCursor();return end
     if not cursorOwned then cursorPrevious=UIS.MouseIconEnabled;cursorOwned=true;cursorPoint=mouse end
     UIS.MouseIconEnabled=false
     local elapsed=math.clamp(tonumber(dt)or 0,0,.1)
@@ -259,7 +271,8 @@ local function updateCursor(dt)
     cursorPoint=cursorPoint and cursorPoint:Lerp(mouse,alpha)or mouse
     local lag=mouse-cursorPoint
     if lag.Magnitude>6 then cursorPoint=mouse-lag.Unit*6 end
-    cursor.Position=UDim2.fromOffset(cursorPoint.X-22,cursorPoint.Y-22);cursor.Visible=true
+    local localPoint=cursorPoint-inset-cursorOrigin.AbsolutePosition
+    cursor.Position=UDim2.fromOffset(localPoint.X-22,localPoint.Y-22);cursor.Visible=true
 end
 connect(UIS.WindowFocusReleased,function()cursorFocused=false;releaseCursor()end)
 connect(UIS.WindowFocused,function()cursorFocused=true;updateCursor(0)end)
@@ -320,6 +333,7 @@ local function icon(parent,name,x,y,size)
     local fallback=label(holder,({globe='в—Ћ',aim='вЉ•',eye='в—‰',gear='вљ™',save='в–Ј',grid='в–¦'})[name]or'+',0,0,size,size,size,muted)
     fallback.TextXAlignment=Enum.TextXAlignment.Center
     local image=make('ImageLabel',holder,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ImageColor3=Color3.fromRGB(157,159,158),ImageTransparency=.18,ScaleType=Enum.ScaleType.Fit,Visible=false})
+    image.Name='Icon_'..name
     if name=='discord'then image.ImageColor3=Color3.new(1,1,1);image.ImageTransparency=0 end
     iconTargets[name]=iconTargets[name]or{};table.insert(iconTargets[name],{image,fallback})
     if iconCache[name] then image.Image=iconCache[name];image.Visible=true;fallback.Visible=false end
@@ -709,15 +723,81 @@ GUI_DISABLED_TRANSPARENCY=.65
 ACCENT=Color3.fromRGB(221,224,230)
 COLOR_WINDOW=bg;COLOR_TOPBAR=bg;COLOR_GROUP=panel;COLOR_CONTROL=Color3.fromRGB(28,29,29)
 COLOR_BORDER=Color3.fromRGB(52,54,57);COLOR_TEXT=textColor;COLOR_TEXT_DIM=muted;COLOR_ON_ACCENT=bg
-NexusUI.ThemeName='AMOLED';NexusUI.ThemeRefresh={}
+NexusUI.ThemeName='Default';NexusUI.ThemeRefresh={}
 function NexusUI:BindColor(object,key,callback)
     local function apply()if object.Parent then object[key]=callback()end end
     local ok,value=pcall(callback);if ok then object[key]=value end
     self.ThemeRefresh[#self.ThemeRefresh+1]=apply
 end
+local themePresets={
+    Default={Window=Color3.fromRGB(8,9,9),Panel=Color3.fromRGB(18,19,19),Control=Color3.fromRGB(28,29,29),Track=Color3.fromRGB(51,53,53),Knob=Color3.fromRGB(86,89,89),Border=Color3.fromRGB(46,48,48),Text=Color3.fromRGB(215,216,215),Muted=Color3.fromRGB(137,139,138),Accent=Color3.fromRGB(215,220,224)},
+    Dark={Window=Color3.fromRGB(2,2,3),Panel=Color3.fromRGB(9,9,11),Control=Color3.fromRGB(18,18,21),Track=Color3.fromRGB(35,36,40),Knob=Color3.fromRGB(78,79,85),Border=Color3.fromRGB(31,32,36),Text=Color3.fromRGB(228,230,236),Muted=Color3.fromRGB(131,133,143),Accent=Color3.fromRGB(225,229,240)},
+    Crimson={Window=Color3.fromRGB(13,7,10),Panel=Color3.fromRGB(25,12,17),Control=Color3.fromRGB(40,20,28),Track=Color3.fromRGB(70,34,46),Knob=Color3.fromRGB(151,76,94),Border=Color3.fromRGB(66,30,43),Text=Color3.fromRGB(239,221,226),Muted=Color3.fromRGB(166,127,140),Accent=Color3.fromRGB(231,89,120)},
+    Amethyst={Window=Color3.fromRGB(11,8,18),Panel=Color3.fromRGB(23,16,34),Control=Color3.fromRGB(37,26,52),Track=Color3.fromRGB(61,44,82),Knob=Color3.fromRGB(121,94,159),Border=Color3.fromRGB(55,39,75),Text=Color3.fromRGB(232,222,247),Muted=Color3.fromRGB(153,135,176),Accent=Color3.fromRGB(183,139,245)},
+    Glacier={Window=Color3.fromRGB(5,12,18),Panel=Color3.fromRGB(11,24,33),Control=Color3.fromRGB(20,37,48),Track=Color3.fromRGB(34,63,78),Knob=Color3.fromRGB(74,126,150),Border=Color3.fromRGB(28,53,69),Text=Color3.fromRGB(218,237,246),Muted=Color3.fromRGB(122,157,175),Accent=Color3.fromRGB(103,201,235)},
+}
+local originalColors=setmetatable({},{__mode='k'})
+local themeCards={}
+local function protectedThemeObject(object)
+    local node=object
+    while node and node~=gui do
+        local name=node.Name
+        if name:find('Cursor',1,true)or name:find('WindowDot',1,true)or name:find('Snow',1,true)or name=='UserTier'or name=='Icon_discord'or name=='ThemePreview'then return true end
+        node=node.Parent
+    end
+    return false
+end
+local function themeColor(object,key,color)
+    if NexusUI.ThemeName=='Default'or protectedThemeObject(object)then return color end
+    local palette=themePresets[NexusUI.ThemeName]
+    local ok,r,g,b=pcall(function()return color.R,color.G,color.B end)
+    if not ok or not r then return color end
+    if math.max(r,g,b)-math.min(r,g,b)>.035 then return color end
+    local value=(r+g+b)/3
+    if key=='TextColor3'then return value>.72 and palette.Text or palette.Muted end
+    if key=='ImageColor3'then return value>.8 and palette.Text or palette.Muted end
+    if key=='Color'then return value>.8 and palette.Accent or palette.Border end
+    if object.Name=='Window'then return palette.Window end
+    if object.Size and object.Size.Y.Offset==1 then return palette.Border end
+    if value<.065 then return palette.Window elseif value<.105 then return palette.Panel elseif value<.18 then return palette.Control elseif value<.28 then return palette.Track elseif value<.65 then return palette.Knob else return color end
+end
+local function colorKeys(object)
+    local keys={}
+    if object:IsA('GuiObject')then keys[#keys+1]='BackgroundColor3'end
+    if object:IsA('TextLabel')or object:IsA('TextButton')or object:IsA('TextBox')then keys[#keys+1]='TextColor3'end
+    if object:IsA('ImageLabel')or object:IsA('ImageButton')then keys[#keys+1]='ImageColor3'end
+    if object:IsA('UIStroke')then keys[#keys+1]='Color'end
+    return keys
+end
+themePaint=function(object)
+    if protectedThemeObject(object)then return end
+    local saved=originalColors[object]or{};originalColors[object]=saved
+    for _,key in ipairs(colorKeys(object))do
+        if not saved[key]then saved[key]=object[key]end
+        if saved[key]then object[key]=themeColor(object,key,saved[key])end
+    end
+end
+themeMapTween=function(object,props)
+    local result=table.clone(props)
+    for key,value in pairs(result)do
+        if key=='BackgroundColor3'or key=='TextColor3'or key=='ImageColor3'or key=='Color'then
+            local saved=originalColors[object]or{};originalColors[object]=saved;saved[key]=value
+            result[key]=themeColor(object,key,value)
+        end
+    end
+    return result
+end
 function NexusUI:SetTheme(name)
-    self.ThemeName=name or 'AMOLED'
+    name=({AMOLED='Dark',Noir='Default'})[name]or name
+    if not themePresets[name]then name='Default'end
+    self.ThemeName=name
+    local palette=themePresets[name]
+    COLOR_WINDOW=palette.Window;COLOR_GROUP=palette.Panel;COLOR_CONTROL=palette.Control;COLOR_BORDER=palette.Border
+    COLOR_TEXT=palette.Text;COLOR_TEXT_DIM=palette.Muted;ACCENT=palette.Accent
     for _,refresh in ipairs(self.ThemeRefresh)do pcall(refresh)end
+    for _,object in ipairs(gui:GetDescendants())do themePaint(object)end
+    for key,refresh in pairs(themeCards)do refresh(key==name)end
+    if type(writefile)=='function'then pcall(function()if type(makefolder)=='function'then pcall(makefolder,'Liquidation')end;writefile('Liquidation/theme.txt',name)end)end
 end
 function NexusUI:ToggleTransparency(value)window.BackgroundTransparency=value and .25 or .03 end
 function NexusUI:SetWindowTransparency(value)window.BackgroundTransparency=math.clamp(tonumber(value)or .03,0,.8)end
@@ -1055,6 +1135,27 @@ end
 local snowfall=createSnowfall(window,window,gui)
 function Window:SetSnowfallEnabled(value)snowfall.SetEnabled(value==true)end
 RegisterUnloadCallback(snowfall.Destroy)
+local themeSection=Tabs.Settings:AddSection('Themes','Right')
+for index,name in ipairs({'Default','Dark','Crimson','Amethyst','Glacier'})do
+    local colors=themePresets[name]
+    local row=controlRow(themeSection.Content,64)
+    local hit=button(row,'',12,3,248,56);hit.Name='ThemeOption';hit.Size=UDim2.new(1,-24,0,56)
+    hit:FindFirstChild('UICorner').CornerRadius=UDim.new(0,7)
+    local outline=stroke(hit,colors.Accent,.78)
+    local title=label(hit,name,12,7,145,22,13,textColor)
+    label(hit,({Default='Original charcoal',Dark='Deep monochrome',Crimson='Midnight scarlet',Amethyst='Violet shadows',Glacier='Arctic blue'})[name],12,29,150,18,10,muted)
+    local samples=frame(hit,0,0,66,24);samples.Name='ThemePreview';samples.AnchorPoint=Vector2.new(1,.5);samples.Position=UDim2.new(1,-11,.5,0);samples.BackgroundTransparency=1
+    for i,color in ipairs({colors.Panel,colors.Track,colors.Accent})do local chip=frame(samples,(i-1)*21,4,16,16,color);corner(chip,5);stroke(chip,colors.Accent,.8)end
+    themeCards[name]=function(selected)
+        outline.Color=selected and colors.Accent or COLOR_BORDER;outline.Transparency=selected and .12 or .65
+        title.TextColor3=selected and colors.Accent or COLOR_TEXT
+        hit.BackgroundColor3=selected and colors.Control or COLOR_CONTROL
+    end
+    connect(hit.MouseEnter,function()tween(outline,{Transparency=.12})end)
+    connect(hit.MouseLeave,function()themeCards[name](NexusUI.ThemeName==name)end)
+    connect(hit.Activated,function()NexusUI:SetTheme(name);notify('Theme',name..' applied.',nil,'gear')end)
+end
+
 Tabs.Settings:AddSection('Appearance','Left')
 Tabs.Settings:AddToggle('Snowfall',{Title='Snowfall',Default=true,Description='White snowflakes drifting across the window.',Callback=function(value)Window:SetSnowfallEnabled(value)end})
 Window:SetSnowfallEnabled(true)
@@ -1201,7 +1302,7 @@ do
     end
 
     local function collectConfig()
-        local data = {Version = 1, Toggles = {}, Sliders = {}, Dropdowns = {}}
+        local data = {Version = 1, Theme = NexusUI.ThemeName, Toggles = {}, Sliders = {}, Dropdowns = {}}
         for id, option in pairs(NexusUI.Options) do
             if type(option) == "table" and not CONFIG_EXCLUDED[id] then
                 if option.IsToggle then
@@ -1235,6 +1336,7 @@ do
 
     local function applyConfig(data)
         local applied = 0
+        if type(data.Theme)=="string"then NexusUI:SetTheme(data.Theme)end
 
         for id, value in pairs(type(data.Sliders) == "table" and data.Sliders or {}) do
             local option = NexusUI.Options[id]
@@ -1492,6 +1594,9 @@ if type(asset)=='function'and type(writefile)=='function'then
         end
     end)
 end
+local savedTheme='Default'
+if type(readfile)=='function'then local ok,value=pcall(readfile,'Liquidation/theme.txt');if ok and type(value)=='string'then savedTheme=value:match('^%s*(.-)%s*$')end end
+NexusUI:SetTheme(savedTheme)
 task.delay(.4,function()if alive then notify('Liquidation','Basketball Zero interface ready.')end end)
 api.Gui=gui;api.SelectTab=selectTab
 
